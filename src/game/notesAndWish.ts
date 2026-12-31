@@ -4,26 +4,26 @@ export const TRUE_PLAYER_NAME = 'Kaifa';
 export const TRUE_PARTNER_NAME = 'Rifat';
 
 export const PORTRAIT_ASSETS: Record<CharacterId, string> = {
-  kaifa: '/assets/sprites/kaifa/portrait.png',
-  partner: '/assets/sprites/partner/portrait.png',
+  kaifa: './assets/sprites/kaifa/portrait.png',
+  partner: './assets/sprites/partner/portrait.png',
 };
 
 export const SPRITE_PATHS = {
   kaifa: {
-    idle: '/assets/sprites/kaifa/idle.png',
-    walk1: '/assets/sprites/kaifa/walk1.png',
-    walk2: '/assets/sprites/kaifa/walk2.png',
-    walk3: '/assets/sprites/kaifa/walk3.png',
-    pose: '/assets/sprites/kaifa/pose.png',
-    action: '/assets/sprites/kaifa/action.png',
+    idle: './assets/sprites/kaifa/idle.png',
+    walk1: './assets/sprites/kaifa/walk1.png',
+    walk2: './assets/sprites/kaifa/walk2.png',
+    walk3: './assets/sprites/kaifa/walk3.png',
+    pose: './assets/sprites/kaifa/pose.png',
+    action: './assets/sprites/kaifa/action.png',
   },
   partner: {
-    idle: '/assets/sprites/partner/idle.png',
-    walk1: '/assets/sprites/partner/walk1.png',
-    walk2: '/assets/sprites/partner/walk2.png',
-    walk3: '/assets/sprites/partner/walk3.png',
-    pose: '/assets/sprites/partner/pose.png',
-    action: '/assets/sprites/partner/action.png',
+    idle: './assets/sprites/partner/idle.png',
+    walk1: './assets/sprites/partner/walk1.png',
+    walk2: './assets/sprites/partner/walk2.png',
+    walk3: './assets/sprites/partner/walk3.png',
+    pose: './assets/sprites/partner/pose.png',
+    action: './assets/sprites/partner/action.png',
   },
 } as const;
 
