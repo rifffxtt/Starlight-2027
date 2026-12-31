@@ -1,0 +1,191 @@
+@import "tailwindcss";
+
+@theme {
+  --font-pixel: "Silkscreen", monospace;
+  --font-body: "Nunito", system-ui, sans-serif;
+  --color-night: #120d21;
+  --color-plum: #24173c;
+  --color-plum-soft: #362254;
+  --color-gold: #ffd166;
+  --color-gold-deep: #d99b26;
+  --color-rose: #ff7aa2;
+  --color-rose-soft: #ffb3c8;
+  --color-cream: #fff5e4;
+  --color-parchment: #f7e6c9;
+  --color-ink: #2c1d38;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    background-color: #0e0a1d;
+    color: #fff5e4;
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.pixel-canvas {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.pixel-art {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.pixel-frame {
+  box-shadow:
+    0 0 0 2px #1a112b,
+    0 0 0 4px #ffd166,
+    0 12px 32px rgba(8, 5, 18, 0.65);
+}
+
+.pixel-frame-rose {
+  box-shadow:
+    0 0 0 2px #1a112b,
+    0 0 0 4px #ff7aa2,
+    0 12px 32px rgba(8, 5, 18, 0.65);
+}
+
+.pixel-btn-primary {
+  box-shadow:
+    inset 0 -3px 0 #c98617,
+    0 0 0 2px #1a112b,
+    0 6px 0 #1a112b;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pixel-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 -3px 0 #c98617,
+    0 0 0 2px #1a112b,
+    0 7px 0 #1a112b;
+}
+
+.pixel-btn-primary:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 -1px 0 #c98617,
+    0 0 0 2px #1a112b,
+    0 2px 0 #1a112b;
+}
+
+.pixel-btn-ghost {
+  box-shadow:
+    0 0 0 2px rgba(255, 245, 228, 0.25),
+    0 4px 0 rgba(10, 6, 20, 0.55);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, border-color 150ms ease;
+}
+
+.pixel-btn-ghost:hover {
+  background-color: rgba(255, 245, 228, 0.12);
+  transform: translateY(-1px);
+}
+
+.pixel-btn-ghost:active {
+  transform: translateY(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-float,
+  .motion-twinkle {
+    animation: none !important;
+  }
+}
+
+@keyframes softFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes subtleTwinkle {
+  0%, 100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.motion-float {
+  animation: softFloat 3.6s ease-in-out infinite;
+}
+
+.motion-twinkle {
+  animation: subtleTwinkle 2.2s ease-in-out infinite;
+}
+
+.modal-pop {
+  animation: modalPop 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes bannerShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.banner-shimmer {
+  background: linear-gradient(90deg, #ffd166 0%, #fff7e8 26%, #ff9ec2 52%, #fff7e8 76%, #ffd166 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: bannerShimmer 4.2s linear infinite;
+  filter: drop-shadow(0 4px 0 #150b29) drop-shadow(0 0 18px rgba(255, 209, 102, 0.42));
+}
+
+.banner-shimmer-rose {
+  background: linear-gradient(90deg, #ff9ec2 0%, #fff2da 32%, #ffd166 64%, #ff9ec2 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: bannerShimmer 5s linear infinite;
+  filter: drop-shadow(0 3px 0 #150b29) drop-shadow(0 0 14px rgba(255, 158, 194, 0.42));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner-shimmer,
+  .banner-shimmer-rose {
+    animation: none !important;
+  }
+}

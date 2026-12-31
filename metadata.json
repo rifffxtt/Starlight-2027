@@ -1,0 +1,6 @@
+{
+  "name": "Starlight 2027 — For Kaifa",
+  "description": "A mysterious 6-realm 8-bit New Year quest with puzzles, riddles, 13 hidden letters, surprise character reveals, fireworks, and a heartfelt 2027 wish.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
