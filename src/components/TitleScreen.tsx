@@ -1,4 +1,5 @@
 import { BookOpen, Compass, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { FullscreenButton } from './FullscreenButton';
 
 interface TitleScreenProps {
   notesCount: number;
@@ -24,7 +25,8 @@ export function TitleScreen({
   return (
     <div className="fixed inset-0 z-20 flex flex-col justify-between items-center pointer-events-none px-4 pt-[max(18px,env(safe-area-inset-top))] pb-[max(18px,env(safe-area-inset-bottom))]">
       {/* Top sound control */}
-      <div className="w-full max-w-4xl flex items-center justify-end pointer-events-auto">
+      <div className="w-full max-w-4xl flex items-center justify-end gap-2 pointer-events-auto">
+        <FullscreenButton />
         <button
           type="button"
           onClick={onToggleMute}
@@ -82,7 +84,7 @@ export function TitleScreen({
       </div>
 
       <p className="text-[11px] sm:text-xs font-semibold text-[#ffe8bd]/80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] text-center px-2">
-        <span className="lg:hidden">Joystick to move · ATK to fire bolts · Jump &amp; Use</span>
+        <span className="lg:hidden">Joystick to move · Double-jump · ATK fires bolts · Use</span>
         <span className="hidden lg:inline">Arrows / A-D to move · Space to jump · J to attack · E to use · Shift to dash</span>
       </p>
     </div>

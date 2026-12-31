@@ -121,9 +121,10 @@ export class QuestEngine {
   private callbacks: QuestEngineCallbacks;
   private resizeObserver: ResizeObserver | null = null;
 
-  // Dynamic responsive logical viewport (zero black bars on mobile or desktop!)
+  // Dynamic responsive logical viewport (height-driven on mobile so characters look BIG & crisp!)
   private viewW = 960;
   private viewH = 540;
+  private dpr = 1;
   private isPortrait = false;
   private isTouch = false;
 
@@ -155,6 +156,7 @@ export class QuestEngine {
   private vy = 0;
   private facing: 1 | -1 = 1;
   private grounded = false;
+  private doubleJumpReady = true;
   private coyoteTimer = 0;
   private jumpBuffer = 0;
   private walkAnim = 0;
@@ -280,28 +282,34 @@ export class QuestEngine {
     }));
   }
 
+  private getCharDrawH(): number {
+    return this.isPortrait ? 104 : 88;
+  }
+
   private handleResize = (): void => {
     const w = Math.max(320, this.canvas.clientWidth || window.innerWidth);
     const h = Math.max(320, this.canvas.clientHeight || window.innerHeight);
     const aspect = w / h;
     this.isPortrait = aspect < 1.0;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
 
     if (this.isPortrait) {
-      // Closer heroic framing on phones so sprites & lanterns are crisp above the joystick!
-      this.viewW = 480;
-      this.viewH = Math.round(480 / Math.max(0.42, aspect));
+      // Base on height so sprites stay BIG (~15% of screen height) instead of microscopic on phones!
+      this.viewH = 740;
+      this.viewW = Math.max(310, Math.round(740 * aspect));
     } else if (aspect < 1.45) {
       // Tablets / near-square windows
-      this.viewH = 560;
-      this.viewW = Math.round(560 * aspect);
-    } else {
-      // Desktop / landscape phones
       this.viewH = 540;
-      this.viewW = Math.max(760, Math.min(1080, Math.round(540 * aspect)));
+      this.viewW = Math.round(540 * aspect);
+    } else {
+      // Landscape phones (big crisp sprites!) & desktops
+      this.viewH = h <= 520 ? 480 : 520;
+      this.viewW = Math.max(700, Math.min(1120, Math.round(this.viewH * aspect)));
     }
 
-    this.canvas.width = this.viewW;
-    this.canvas.height = this.viewH;
+    this.canvas.width = Math.round(this.viewW * this.dpr);
+    this.canvas.height = Math.round(this.viewH * this.dpr);
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.ctx.imageSmoothingEnabled = false;
   };
 
@@ -387,6 +395,7 @@ export class QuestEngine {
     this.vy = 0;
     this.facing = 1;
     this.grounded = false;
+    this.doubleJumpReady = true;
     this.coyoteTimer = 0;
     this.jumpBuffer = 0;
     this.invulnTimer = 0;
@@ -455,9 +464,9 @@ export class QuestEngine {
   }
 
   private computeTargetCamY(): number {
-    // On portrait phones, place ground cleanly above the joystick & action buttons (~64% down viewport)!
+    // On portrait phones, place ground cleanly above the joystick & action buttons (~62% down viewport)!
     if (this.isPortrait) {
-      return 492 - this.viewH * 0.64;
+      return 492 - this.viewH * 0.62;
     }
     return Math.max(0, this.level.height - this.viewH);
   }
@@ -598,12 +607,12 @@ export class QuestEngine {
 
   public setTouchAxis(axis: number): void {
     const clamped = Math.max(-1, Math.min(1, axis));
-    this.touchAxis = Math.abs(clamped) < 0.14 ? 0 : clamped;
+    this.touchAxis = Math.abs(clamped) < 0.1 ? 0 : clamped;
   }
 
   public triggerJump(): void {
     this.audio.unlock();
-    this.jumpBuffer = 0.14;
+    this.jumpBuffer = 0.2;
   }
 
   public triggerDash(): void {
@@ -1570,27 +1579,37 @@ export class QuestEngine {
       this.vy *= 0.65;
     } else if (Math.abs(moveAxis) > 0.08) {
       this.facing = moveAxis >= 0 ? 1 : -1;
-      const strength = Math.min(1, Math.max(0.5, Math.abs(moveAxis)));
+      // Snappy mobile joystick response: push past 28% for crisp full run speed!
+      const strength = Math.abs(moveAxis) >= 0.28 ? 1 : 0.68;
       this.vx = this.facing * MOVE_SPEED * strength;
-      this.walkAnim += dt * (7 + strength * 3);
+      this.walkAnim += dt * (7.5 + strength * 3);
     } else {
-      this.vx *= Math.pow(0.0008, dt);
+      this.vx *= Math.pow(0.0006, dt);
       if (Math.abs(this.vx) < 4) this.vx = 0;
     }
 
     if (this.grounded) {
-      this.coyoteTimer = 0.12;
+      this.coyoteTimer = 0.18;
+      this.doubleJumpReady = true;
     } else {
       this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
     }
 
-    if (this.jumpBuffer > 0 && this.coyoteTimer > 0) {
-      this.vy = JUMP_VY;
-      this.grounded = false;
-      this.coyoteTimer = 0;
-      this.jumpBuffer = 0;
-      this.ridingPlatform = null;
-      this.audio.sfxJump();
+    if (this.jumpBuffer > 0) {
+      if (this.coyoteTimer > 0) {
+        this.vy = JUMP_VY;
+        this.grounded = false;
+        this.coyoteTimer = 0;
+        this.jumpBuffer = 0;
+        this.ridingPlatform = null;
+        this.audio.sfxJump();
+      } else if (this.doubleJumpReady) {
+        this.vy = JUMP_VY * 0.9;
+        this.doubleJumpReady = false;
+        this.jumpBuffer = 0;
+        this.spawnBurst(this.px, this.py - 8, '#ffd166', 10, 'pixel');
+        this.audio.sfxJump();
+      }
     }
 
     this.vy = Math.min(680, this.vy + GRAVITY * dt);
@@ -1628,11 +1647,13 @@ export class QuestEngine {
           if (p.kind === 'bounce') {
             this.vy = BOUNCE_VY;
             this.grounded = false;
+            this.doubleJumpReady = true;
             this.audio.sfxBounce();
             this.spawnBurst(this.px, pos.y, '#ffd166', 12, 'pixel');
           } else {
             this.vy = 0;
             this.grounded = true;
+            this.doubleJumpReady = true;
             if (p.kind === 'moving') this.ridingPlatform = p;
           }
           break;
@@ -1644,11 +1665,11 @@ export class QuestEngine {
       this.respawnAtCheckpoint('Careful! Try that jump again.');
     }
 
-    // Collectibles
+    // Collectibles (generous pickup radius on mobile!)
     const centerY = this.py - PLAYER_H / 2;
     for (const c of this.level.collectibles) {
       if (this.collectedIds.has(c.id)) continue;
-      if (Math.hypot(this.px - c.x, centerY - c.y) < 40) {
+      if (Math.hypot(this.px - c.x, centerY - c.y) < 48) {
         this.collectedIds.add(c.id);
         if (c.kind === 'note' && c.noteId) {
           this.addScore(250, c.x, c.y - 20);
@@ -1672,7 +1693,7 @@ export class QuestEngine {
 
     // Checkpoints, switches, nearby interactables
     let closestPrompt: LevelInteractable | null = null;
-    let closestDist = 72;
+    let closestDist = 86;
 
     for (const it of this.level.interactables) {
       const d = Math.hypot(this.px - it.x, this.py - it.y);
@@ -1915,6 +1936,7 @@ export class QuestEngine {
   // ==================== RENDERING ====================
   private render(): void {
     const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
 
     if (this.screen === 'TITLE' || this.screen === 'PROLOGUE') {
@@ -1927,7 +1949,7 @@ export class QuestEngine {
       return;
     }
 
-    // Full-bleed realm sky
+    // Full-bleed luminous realm sky
     const g = ctx.createLinearGradient(0, 0, 0, this.viewH);
     g.addColorStop(0, this.level.skyTop);
     g.addColorStop(0.55, this.level.skyMid);
@@ -1935,40 +1957,43 @@ export class QuestEngine {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
+    // Flowing luminous Aurora Borealis ribbons across the night sky!
+    this.drawAurora(ctx, this.levelIndex <= 3 ? 0.34 : 0.2);
+
     // Stars filling full sky cleanly
     const skyMaxY = this.viewH * 0.65;
     for (const s of this.stars) {
       const sx = ((s.x * 1600 - this.camX * 0.08) % this.viewW + this.viewW) % this.viewW;
       const sy = 14 + s.y * skyMaxY;
-      ctx.globalAlpha = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(this.time * s.speed + s.phase));
+      ctx.globalAlpha = 0.5 + 0.5 * (0.5 + 0.5 * Math.sin(this.time * s.speed + s.phase));
       ctx.fillStyle = s.color;
       ctx.fillRect(Math.round(sx), Math.round(sy), s.size, s.size);
     }
     ctx.globalAlpha = 1;
 
-    this.drawMoon(ctx, this.viewW * 0.78 - this.camX * 0.02, this.isPortrait ? 135 : 88, this.level.skyTop);
+    this.drawMoon(ctx, this.viewW * 0.78 - this.camX * 0.02, this.isPortrait ? 132 : 84, this.level.skyTop);
 
-    // Soft diagonal moonlight shafts for dreamy depth
+    // Soft diagonal moonlight shafts for dreamy aura depth
     ctx.save();
     for (let i = 0; i < 3; i++) {
       const bx = this.viewW * (0.28 + i * 0.25) - ((this.camX * 0.08) % 180);
       const beam = ctx.createLinearGradient(bx, 0, bx - 120, this.viewH);
-      beam.addColorStop(0, 'rgba(255, 244, 204, 0.055)');
-      beam.addColorStop(1, 'rgba(255, 244, 204, 0)');
+      beam.addColorStop(0, 'rgba(255, 248, 214, 0.1)');
+      beam.addColorStop(1, 'rgba(255, 248, 214, 0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
       ctx.moveTo(bx, 0);
-      ctx.lineTo(bx + 68, 0);
+      ctx.lineTo(bx + 76, 0);
       ctx.lineTo(bx - 120, this.viewH);
-      ctx.lineTo(bx - 195, this.viewH);
+      ctx.lineTo(bx - 198, this.viewH);
       ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
 
-    // Parallax hills anchored cleanly to ground horizon
+    // Parallax hills anchored cleanly to ground horizon (luminous twilight tint)
     const horizonY = Math.round(492 - this.camY - 96);
-    ctx.fillStyle = 'rgba(14, 10, 28, 0.52)';
+    ctx.fillStyle = 'rgba(24, 20, 48, 0.36)';
     ctx.beginPath();
     ctx.moveTo(0, this.viewH);
     for (let x = 0; x <= this.viewW + 40; x += 40) {
@@ -1987,9 +2012,9 @@ export class QuestEngine {
     for (const f of this.fireflies) {
       const fx = ((f.x * this.viewW * 1.4 - this.camX * 0.14 + Math.sin(this.time * f.speed + f.phase) * 18) % this.viewW + this.viewW) % this.viewW;
       const fy = f.y * this.viewH + Math.cos(this.time * f.speed * 0.9 + f.phase) * 14;
-      const alpha = 0.2 + 0.65 * (0.5 + 0.5 * Math.sin(this.time * 2.2 + f.phase));
+      const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.time * 2.2 + f.phase));
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = '#ffe9a8';
+      ctx.fillStyle = '#fff0b3';
       ctx.fillRect(Math.round(fx), Math.round(fy), f.size, f.size);
     }
     ctx.globalAlpha = 1;
@@ -2000,7 +2025,7 @@ export class QuestEngine {
     ctx.translate(Math.round(-this.camX) + shakeX, Math.round(-this.camY) + shakeY);
 
     // Solid bottom depth under chasm/world on tall portrait phones
-    const belowColor = this.level.index === 2 ? '#122940' : '#0b0816';
+    const belowColor = this.level.index === 2 ? '#1a4263' : this.level.groundColor;
     ctx.fillStyle = belowColor;
     ctx.fillRect(-100, 560, this.level.width + 200, 600);
 
@@ -2011,15 +2036,17 @@ export class QuestEngine {
     }
     for (const h of this.level.hazards) this.drawHazard(ctx, h);
 
+    const drawH = this.getCharDrawH();
+
     // Draw Companion Bot (Cloaked Keeper in 4b-6, Real Rifat in 9-10!)
     if (this.companionActive) {
-      // Soft golden companion aura
-      const botHalo = ctx.createRadialGradient(this.botX, this.botY - 38, 6, this.botX, this.botY - 38, 44);
-      botHalo.addColorStop(0, this.companionMode === 'rifat' ? 'rgba(255,158,194,0.28)' : 'rgba(255,209,102,0.24)');
+      // Radiant companion aura
+      const botHalo = ctx.createRadialGradient(this.botX, this.botY - drawH * 0.48, 8, this.botX, this.botY - drawH * 0.48, drawH * 0.72);
+      botHalo.addColorStop(0, this.companionMode === 'rifat' ? 'rgba(255,158,194,0.34)' : 'rgba(139,233,253,0.32)');
       botHalo.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = botHalo;
       ctx.beginPath();
-      ctx.arc(this.botX, this.botY - 38, 44, 0, Math.PI * 2);
+      ctx.arc(this.botX, this.botY - drawH * 0.48, drawH * 0.72, 0, Math.PI * 2);
       ctx.fill();
 
       if (this.companionMode === 'rifat') {
@@ -2030,16 +2057,16 @@ export class QuestEngine {
             : Math.abs(this.px - this.botX) > 68
               ? frames[Math.floor(this.botWalkAnim) % frames.length]
               : 'pose';
-        this.drawRealSpritePose(ctx, 'partner', this.botX, this.botY, this.botFacing, SPRITE_DRAW_H, bPose);
-        this.drawMiniBadge(ctx, this.botX, this.botY - 94, 'RIFAT', '#ff9ec2');
+        this.drawRealSpritePose(ctx, 'partner', this.botX, this.botY, this.botFacing, drawH, bPose);
+        this.drawMiniBadge(ctx, this.botX, this.botY - drawH - 12, 'RIFAT', '#ff9ec2');
       } else {
         this.drawCloakedKeeper(ctx, this.botX, this.botY);
         if (this.abductionState === 'capture' || this.abductionState === 'lift') {
           ctx.strokeStyle = '#c09bff';
           ctx.lineWidth = 3.5;
-          ctx.strokeRect(Math.round(this.botX - 24), Math.round(this.botY - 94), 48, 96);
+          ctx.strokeRect(Math.round(this.botX - 28), Math.round(this.botY - drawH - 12), 56, drawH + 14);
         } else {
-          this.drawMiniBadge(ctx, this.botX, this.botY - 102, 'KEEPER', '#ffd166');
+          this.drawMiniBadge(ctx, this.botX, this.botY - drawH - 16, 'KEEPER', '#8be9fd');
         }
       }
     }
@@ -2067,19 +2094,19 @@ export class QuestEngine {
 
     // Draw Projectile Bolts
     for (const b of this.bolts) {
-      const bg = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.radius * 2.2);
+      const bg = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.radius * 2.4);
       bg.addColorStop(0, '#fffdf0');
       bg.addColorStop(0.45, b.color);
       bg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = bg;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, b.radius * 2.2, 0, Math.PI * 2);
+      ctx.arc(b.x, b.y, b.radius * 2.4, 0, Math.PI * 2);
       ctx.fill();
     }
 
     if (this.invulnTimer <= 0 || Math.floor(this.time * 16) % 2 === 0) {
       if (this.kaifaRevealed) {
-        this.drawRealCharacter(ctx, 'kaifa', this.px, this.py, this.facing, SPRITE_DRAW_H);
+        this.drawRealCharacter(ctx, 'kaifa', this.px, this.py, this.facing, drawH);
       } else {
         this.drawCloakedTraveler(ctx, this.px, this.py, this.facing);
       }
@@ -2159,27 +2186,82 @@ export class QuestEngine {
     }
   }
 
+  private drawAurora(ctx: CanvasRenderingContext2D, alphaScale = 0.3): void {
+    ctx.save();
+    const bands = [
+      { y: this.viewH * 0.2, color: 'rgba(114, 242, 224,', amp: 24, spd: 0.55, thick: 48 },
+      { y: this.viewH * 0.29, color: 'rgba(204, 153, 255,', amp: 20, spd: 0.42, thick: 40 },
+      { y: this.viewH * 0.37, color: 'rgba(255, 179, 200,', amp: 16, spd: 0.65, thick: 32 },
+    ];
+    for (let i = 0; i < bands.length; i++) {
+      const b = bands[i];
+      const grad = ctx.createLinearGradient(0, b.y - b.thick, 0, b.y + b.thick);
+      grad.addColorStop(0, `${b.color} 0)`);
+      grad.addColorStop(0.5, `${b.color} ${alphaScale})`);
+      grad.addColorStop(1, `${b.color} 0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, b.y - b.thick);
+      for (let x = 0; x <= this.viewW + 30; x += 30) {
+        const wy = b.y + Math.sin(x * 0.011 + this.time * b.spd + i * 2.1) * b.amp;
+        ctx.lineTo(x, wy - b.thick * 0.5);
+      }
+      for (let x = this.viewW + 30; x >= 0; x -= 30) {
+        const wy = b.y + Math.sin(x * 0.011 + this.time * b.spd + i * 2.1) * b.amp;
+        ctx.lineTo(x, wy + b.thick * 0.55);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   private drawMysteryBackdrop(ctx: CanvasRenderingContext2D): void {
+    // Rich luminous twilight-to-rose-gold night sky (never pitch dark!)
     const g = ctx.createLinearGradient(0, 0, 0, this.viewH);
-    g.addColorStop(0, '#0c0d1f');
-    g.addColorStop(0.55, '#1c1738');
-    g.addColorStop(1, '#362348');
+    g.addColorStop(0, '#18244a');
+    g.addColorStop(0.45, '#3b2c68');
+    g.addColorStop(0.78, '#7a457d');
+    g.addColorStop(1, '#c46f85');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
+    // Shimmering aurora borealis ribbons
+    this.drawAurora(ctx, 0.36);
+
     for (const s of this.stars) {
-      ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(this.time * s.speed + s.phase));
+      ctx.globalAlpha = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(this.time * s.speed + s.phase));
       ctx.fillStyle = s.color;
       ctx.fillRect(Math.round(s.x * this.viewW), Math.round(14 + s.y * this.viewH * 0.65), s.size, s.size);
     }
     ctx.globalAlpha = 1;
 
+    // Warm floating fireflies across the title sky
+    for (const f of this.fireflies) {
+      const fx = f.x * this.viewW;
+      const fy = f.y * this.viewH + Math.sin(this.time * f.speed + f.phase) * 12;
+      ctx.globalAlpha = 0.3 + 0.6 * (0.5 + 0.5 * Math.sin(this.time * 2.2 + f.phase));
+      ctx.fillStyle = '#fff0b3';
+      ctx.fillRect(Math.round(fx), Math.round(fy), f.size, f.size);
+    }
+    ctx.globalAlpha = 1;
+
     const cx = Math.round(this.viewW / 2);
     const groundY = this.getFinaleGroundY();
-    this.drawMoon(ctx, cx, this.isPortrait ? Math.round(this.viewH * 0.16) : 92, '#0f1026');
+    this.drawMoon(ctx, cx, this.isPortrait ? Math.round(this.viewH * 0.16) : 92, '#222854');
+
+    // Radiant golden horizon mist behind the spire
+    const hGlow = ctx.createRadialGradient(cx, groundY - 40, 20, cx, groundY - 40, Math.max(this.viewW * 0.55, 240));
+    hGlow.addColorStop(0, 'rgba(255, 214, 138, 0.34)');
+    hGlow.addColorStop(0.55, 'rgba(255, 158, 194, 0.16)');
+    hGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = hGlow;
+    ctx.beginPath();
+    ctx.arc(cx, groundY - 40, Math.max(this.viewW * 0.55, 240), 0, Math.PI * 2);
+    ctx.fill();
 
     // Distant mystery spire silhouette
-    ctx.fillStyle = '#140f29';
+    ctx.fillStyle = '#241840';
     ctx.fillRect(0, groundY - 46, this.viewW, this.viewH - groundY + 46);
     ctx.fillRect(cx - 28, groundY - 210, 56, 170);
     ctx.beginPath();
@@ -2189,23 +2271,28 @@ export class QuestEngine {
     ctx.closePath();
     ctx.fill();
 
-    const sg = ctx.createRadialGradient(cx, groundY - 232, 4, cx, groundY - 232, 46);
-    sg.addColorStop(0, 'rgba(255, 224, 130, 0.72)');
+    const sg = ctx.createRadialGradient(cx, groundY - 232, 4, cx, groundY - 232, 68);
+    sg.addColorStop(0, 'rgba(255, 232, 148, 0.92)');
+    sg.addColorStop(0.5, 'rgba(255, 190, 120, 0.32)');
     sg.addColorStop(1, 'rgba(255, 224, 130, 0)');
     ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.arc(cx, groundY - 232, 46, 0, Math.PI * 2);
+    ctx.arc(cx, groundY - 232, 68, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#fff0b3';
+    ctx.fillStyle = '#fff8dc';
     ctx.fillRect(cx - 5, groundY - 238, 10, 12);
 
-    ctx.fillStyle = '#241838';
+    ctx.fillStyle = '#2e1d4a';
     ctx.fillRect(0, groundY, this.viewW, this.viewH - groundY);
-    ctx.fillStyle = '#4f3566';
+    ctx.fillStyle = '#a371b0';
     ctx.fillRect(0, groundY, this.viewW, 5);
+    ctx.fillStyle = '#ffe5b4';
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(0, groundY, this.viewW, 2);
+    ctx.globalAlpha = 1;
 
-    // TWO MYSTERIOUS SILHOUETTES ONLY (zero spoilers!)
-    const spread = this.isPortrait ? 92 : 112;
+    // TWO MYSTERIOUS LUMINOUS SILHOUETTES ONLY (rich aura, zero spoilers!)
+    const spread = this.isPortrait ? 78 : 118;
     this.drawCloakedTraveler(ctx, cx - spread, groundY, 1);
     this.drawCloakedKeeper(ctx, cx + spread, groundY);
 
@@ -2215,14 +2302,16 @@ export class QuestEngine {
 
   private drawFinaleBackdrop(ctx: CanvasRenderingContext2D): void {
     const g = ctx.createLinearGradient(0, 0, 0, this.viewH);
-    g.addColorStop(0, '#120b26');
-    g.addColorStop(0.5, '#2b1949');
-    g.addColorStop(1, '#7a3b69');
+    g.addColorStop(0, '#1e1645');
+    g.addColorStop(0.5, '#462670');
+    g.addColorStop(1, '#a84f7d');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
+    this.drawAurora(ctx, 0.32);
+
     for (const s of this.stars) {
-      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(this.time * s.speed + s.phase);
+      ctx.globalAlpha = 0.55 + 0.45 * Math.sin(this.time * s.speed + s.phase);
       ctx.fillStyle = s.color;
       ctx.fillRect(Math.round(s.x * this.viewW), Math.round(14 + s.y * this.viewH * 0.65), s.size, s.size);
     }
@@ -2230,20 +2319,21 @@ export class QuestEngine {
 
     const cx = Math.round(this.viewW / 2);
     const groundY = this.getFinaleGroundY();
-    this.drawMoon(ctx, cx, this.isPortrait ? Math.round(this.viewH * 0.14) : 86, '#140c29');
+    this.drawMoon(ctx, cx, this.isPortrait ? Math.round(this.viewH * 0.14) : 86, '#23194a');
 
-    ctx.fillStyle = '#23163b';
+    ctx.fillStyle = '#2d1c4d';
     ctx.fillRect(0, groundY - 76, this.viewW, 80);
-    ctx.fillStyle = '#2e1c3f';
+    ctx.fillStyle = '#382252';
     ctx.fillRect(0, groundY, this.viewW, this.viewH - groundY);
-    ctx.fillStyle = '#6c4270';
+    ctx.fillStyle = '#9c63a6';
     ctx.fillRect(0, groundY, this.viewW, 4);
 
     // REAL Kaifa & Rifat sprites standing together beneath fireworks & HUGE flower rain!
+    const finaleH = this.isPortrait ? 156 : 138;
     const pose: SpritePose = Math.floor(this.time * 1.4) % 2 === 0 ? 'pose' : 'action';
-    this.drawRealSpritePose(ctx, 'kaifa', cx - 50, groundY, 1, 134, pose);
-    this.drawRealSpritePose(ctx, 'partner', cx + 50, groundY, -1, 134, pose === 'action' ? 'pose' : 'idle');
-    this.drawHeart(ctx, cx, groundY - 160 + Math.sin(this.time * 3) * 5, 12, '#ff7aa2');
+    this.drawRealSpritePose(ctx, 'kaifa', cx - 54, groundY, 1, finaleH, pose);
+    this.drawRealSpritePose(ctx, 'partner', cx + 54, groundY, -1, finaleH, pose === 'action' ? 'pose' : 'idle');
+    this.drawHeart(ctx, cx, groundY - finaleH - 26 + Math.sin(this.time * 3) * 5, 13, '#ff7aa2');
 
     this.drawRockets(ctx);
     this.drawParticles(ctx);
@@ -2296,20 +2386,21 @@ export class QuestEngine {
   }
 
   private drawMoon(ctx: CanvasRenderingContext2D, mx: number, my: number, cutout: string): void {
-    const halo = ctx.createRadialGradient(mx, my, 12, mx, my, 84);
-    halo.addColorStop(0, 'rgba(255, 232, 163, 0.3)');
+    const halo = ctx.createRadialGradient(mx, my, 12, mx, my, 118);
+    halo.addColorStop(0, 'rgba(255, 244, 194, 0.48)');
+    halo.addColorStop(0.55, 'rgba(255, 224, 158, 0.16)');
     halo.addColorStop(1, 'rgba(255, 232, 163, 0)');
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(mx, my, 84, 0, Math.PI * 2);
+    ctx.arc(mx, my, 118, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#fff2c2';
+    ctx.fillStyle = '#fff6d1';
     ctx.beginPath();
-    ctx.arc(mx, my, 24, 0, Math.PI * 2);
+    ctx.arc(mx, my, 27, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = cutout;
     ctx.beginPath();
-    ctx.arc(mx + 9, my - 4, 20, 0, Math.PI * 2);
+    ctx.arc(mx + 10, my - 4, 22, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -2698,50 +2789,83 @@ export class QuestEngine {
   private drawCloakedTraveler(ctx: CanvasRenderingContext2D, x: number, footY: number, facing: 1 | -1): void {
     const rx = Math.round(x);
     const ry = Math.round(footY);
+    const sc = this.getCharDrawH() / 82;
     const bob = Math.abs(this.vx) > 10 ? Math.sin(this.walkAnim * 2) * 3 : Math.sin(this.time * 2.5) * 1.5;
-
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.beginPath();
-    ctx.ellipse(rx, ry + 2, 18, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
 
     ctx.save();
     ctx.translate(rx, Math.round(ry + bob));
-    ctx.scale(facing, 1);
+    ctx.scale(facing * sc, sc);
 
-    ctx.fillStyle = '#191026';
+    // Radiant golden-ivory mystic aura behind the Traveler!
+    const aura = ctx.createRadialGradient(2, -38, 6, 2, -38, 62);
+    aura.addColorStop(0, 'rgba(255, 232, 150, 0.45)');
+    aura.addColorStop(0.5, 'rgba(255, 194, 120, 0.18)');
+    aura.addColorStop(1, 'rgba(255, 209, 102, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(2, -38, 62, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 19, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Boots
+    ctx.fillStyle = '#24183d';
     ctx.fillRect(-9, -8, 7, 8);
     ctx.fillRect(3, -8, 7, 8);
 
-    ctx.fillStyle = '#2c2247';
+    // Royal indigo cloak with luminous gold hem trim
+    ctx.fillStyle = '#403275';
     ctx.beginPath();
-    ctx.moveTo(-16, -8);
-    ctx.lineTo(-10, -48);
-    ctx.lineTo(10, -48);
-    ctx.lineTo(17, -8);
+    ctx.moveTo(-17, -8);
+    ctx.lineTo(-11, -50);
+    ctx.lineTo(11, -50);
+    ctx.lineTo(18, -8);
     ctx.closePath();
     ctx.fill();
-
     ctx.fillStyle = '#ffd166';
-    ctx.fillRect(-10, -44, 20, 6);
-    ctx.fillRect(-16, -40, 8, 12);
+    ctx.fillRect(-17, -10, 35, 3);
 
-    ctx.fillStyle = '#211836';
+    // Flowing bright golden scarf
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(-11, -46, 22, 7);
+    const tailWave = Math.sin(this.time * 4.5) * 3;
+    ctx.fillRect(-20, -42 + tailWave * 0.5, 10, 12);
+    ctx.fillStyle = '#fff3c4';
+    ctx.fillRect(-19, -41 + tailWave * 0.5, 8, 3);
+
+    // Hood with soft rim light
+    ctx.fillStyle = '#332661';
     ctx.beginPath();
-    ctx.arc(0, -54, 14, Math.PI * 0.85, Math.PI * 2.15, false);
-    ctx.lineTo(13, -44);
-    ctx.lineTo(-13, -44);
+    ctx.arc(0, -56, 15, Math.PI * 0.85, Math.PI * 2.15, false);
+    ctx.lineTo(14, -44);
+    ctx.lineTo(-14, -44);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 226, 148, 0.72)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-    ctx.fillStyle = '#fff3c4';
-    ctx.fillRect(14, -36, 8, 10);
-    const lg = ctx.createRadialGradient(18, -31, 2, 18, -31, 26);
-    lg.addColorStop(0, 'rgba(255,220,130,0.55)');
+    // Two tiny bright golden eyes peeking from inside the hood
+    ctx.fillStyle = '#fff5cc';
+    ctx.fillRect(2, -55, 3, 3);
+    ctx.fillRect(7, -55, 3, 3);
+
+    // Bright hanging starlight lantern & double glow ring
+    ctx.fillStyle = '#6c548a';
+    ctx.fillRect(10, -40, 10, 3);
+    ctx.fillStyle = '#fff9d6';
+    ctx.fillRect(14, -37, 9, 12);
+    const lg = ctx.createRadialGradient(18, -31, 3, 18, -31, 44);
+    lg.addColorStop(0, 'rgba(255,244,180,0.88)');
+    lg.addColorStop(0.45, 'rgba(255,209,102,0.38)');
     lg.addColorStop(1, 'rgba(255,220,130,0)');
     ctx.fillStyle = lg;
     ctx.beginPath();
-    ctx.arc(18, -31, 26, 0, Math.PI * 2);
+    ctx.arc(18, -31, 44, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -2750,38 +2874,66 @@ export class QuestEngine {
   private drawCloakedKeeper(ctx: CanvasRenderingContext2D, x: number, footY: number): void {
     const rx = Math.round(x);
     const ry = Math.round(footY);
+    const sc = this.getCharDrawH() / 82;
     const sway = Math.sin(this.time * 2) * 2;
 
-    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.scale(sc, sc);
+
+    // Radiant mystic cyan-gold aura behind the Keeper!
+    const aura = ctx.createRadialGradient(-4, -44, 6, -4, -44, 66);
+    aura.addColorStop(0, 'rgba(139, 233, 253, 0.42)');
+    aura.addColorStop(0.5, 'rgba(255, 209, 102, 0.16)');
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.ellipse(rx, ry + 2, 22, 6, 0, 0, Math.PI * 2);
+    ctx.arc(-4, -44, 66, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#1b122e';
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
     ctx.beginPath();
-    ctx.moveTo(rx - 20, ry);
-    ctx.lineTo(rx - 13, ry - 70 + sway);
-    ctx.lineTo(rx + 13, ry - 70 + sway);
-    ctx.lineTo(rx + 20, ry);
+    ctx.ellipse(0, 2, 22, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rich mystic teal-plum cloak with glowing gold trim
+    ctx.fillStyle = '#2d285e';
+    ctx.beginPath();
+    ctx.moveTo(-20, 0);
+    ctx.lineTo(-13, -70 + sway);
+    ctx.lineTo(13, -70 + sway);
+    ctx.lineTo(20, 0);
     ctx.closePath();
     ctx.fill();
-
-    ctx.fillStyle = '#140c24';
-    ctx.beginPath();
-    ctx.arc(rx, ry - 76 + sway, 15, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#6c4d7a';
-    ctx.fillRect(rx - 26, ry - 86, 4, 86);
+    ctx.fillStyle = '#8be9fd';
+    ctx.fillRect(-19, -3, 38, 3);
     ctx.fillStyle = '#ffd166';
-    ctx.fillRect(rx - 31, ry - 94, 14, 16);
-    const g = ctx.createRadialGradient(rx - 24, ry - 86, 2, rx - 24, ry - 86, 40);
-    g.addColorStop(0, 'rgba(255,214,102,0.58)');
+    ctx.fillRect(-2, -62 + sway, 4, 54);
+
+    // Hood with subtle glowing rim
+    ctx.fillStyle = '#221e4a';
+    ctx.beginPath();
+    ctx.arc(0, -76 + sway, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(139, 233, 253, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Glowing lantern staff
+    ctx.fillStyle = '#a886b8';
+    ctx.fillRect(-26, -88, 4, 88);
+    ctx.fillStyle = '#fff5cc';
+    ctx.fillRect(-31, -96, 14, 16);
+    const g = ctx.createRadialGradient(-24, -88, 3, -24, -88, 52);
+    g.addColorStop(0, 'rgba(255,232,140,0.85)');
+    g.addColorStop(0.5, 'rgba(139,233,253,0.32)');
     g.addColorStop(1, 'rgba(255,214,102,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(rx - 24, ry - 86, 40, 0, Math.PI * 2);
+    ctx.arc(-24, -88, 52, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.restore();
   }
 
   private drawRealCharacter(

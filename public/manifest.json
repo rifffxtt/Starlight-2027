@@ -1,0 +1,11 @@
+{
+  "name": "Lanterns of 2027",
+  "short_name": "Lanterns 2027",
+  "description": "A sky-lit New Year quest across ten forgotten realms.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "theme_color": "#0e0a1d",
+  "background_color": "#0e0a1d"
+}

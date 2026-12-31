@@ -11,7 +11,7 @@ interface TouchControlsProps {
   onInteract: () => void;
 }
 
-const MAX_RADIUS = 38;
+const MAX_RADIUS = 42;
 
 export function TouchControls({
   highlightInteract,
@@ -91,33 +91,33 @@ export function TouchControls({
         onPointerMove={handleStickMove}
         onPointerUp={handleStickUp}
         onPointerCancel={handleStickUp}
-        className={`pointer-events-auto touch-none relative w-[116px] h-[116px] rounded-full flex items-center justify-center transition-shadow ${
+        className={`pointer-events-auto touch-none relative w-[128px] h-[128px] rounded-full flex items-center justify-center transition-shadow backdrop-blur-[2px] ${
           knob.active
-            ? 'bg-[#1a1030]/82 border-2 border-[#ffd166]/85 shadow-[0_0_24px_rgba(255,209,102,0.35)]'
-            : 'bg-[#140d26]/68 border-2 border-[#fff5e4]/32 shadow-[0_8px_24px_rgba(0,0,0,0.45)]'
+            ? 'bg-[#1a1030]/62 border-2 border-[#ffd166]/90 shadow-[0_0_26px_rgba(255,209,102,0.45)]'
+            : 'bg-[#140d26]/42 border-2 border-[#fff5e4]/35 shadow-[0_8px_24px_rgba(0,0,0,0.32)]'
         }`}
       >
         {/* Inner guide ring */}
-        <div className="w-[74px] h-[74px] rounded-full border border-[#fff5e4]/18 pointer-events-none" />
+        <div className="w-[82px] h-[82px] rounded-full border border-[#fff5e4]/22 pointer-events-none" />
 
         {/* Subtle left/right chevron hints */}
-        <span className="absolute left-2.5 font-pixel text-[11px] text-[#fff5e4]/45 pointer-events-none">‹</span>
-        <span className="absolute right-2.5 font-pixel text-[11px] text-[#fff5e4]/45 pointer-events-none">›</span>
+        <span className="absolute left-2.5 font-pixel text-[12px] text-[#fff5e4]/55 pointer-events-none">‹</span>
+        <span className="absolute right-2.5 font-pixel text-[12px] text-[#fff5e4]/55 pointer-events-none">›</span>
 
         {/* Draggable Thumbstick Knob */}
         <div
           style={{
             transform: `translate(${knob.x}px, ${knob.y}px)`,
           }}
-          className={`absolute w-[50px] h-[50px] rounded-full flex items-center justify-center pointer-events-none border-2 transition-colors ${
+          className={`absolute w-[52px] h-[52px] rounded-full flex items-center justify-center pointer-events-none border-2 transition-colors ${
             knob.active
-              ? 'bg-[#ffd166] border-[#fff8e7] shadow-[0_0_18px_rgba(255,209,102,0.75)]'
-              : 'bg-[#2b1c48]/95 border-[#ffd166]/70 shadow-[0_4px_10px_rgba(0,0,0,0.5)]'
+              ? 'bg-[#ffd166] border-[#fff8e7] shadow-[0_0_20px_rgba(255,209,102,0.85)]'
+              : 'bg-[#2b1c48]/82 border-[#ffd166]/78 shadow-[0_4px_12px_rgba(0,0,0,0.42)]'
           }`}
         >
           <div
             className={`w-5 h-5 rounded-full ${
-              knob.active ? 'bg-[#1a112b]/28' : 'bg-[#ffd166]/45'
+              knob.active ? 'bg-[#1a112b]/28' : 'bg-[#ffd166]/52'
             }`}
           />
         </div>
@@ -168,10 +168,10 @@ export function TouchControls({
             e.stopPropagation();
             onAttack();
           }}
-          className={`touch-none w-[62px] h-[62px] rounded-full border-2 flex flex-col items-center justify-center gap-0.5 shadow-[0_5px_0_#160b26,0_8px_18px_rgba(0,0,0,0.5)] active:translate-y-0.5 active:shadow-[0_2px_0_#160b26] transition-transform ${
+          className={`touch-none w-[66px] h-[66px] rounded-full border-2 flex flex-col items-center justify-center gap-0.5 shadow-[0_5px_0_#160b26,0_8px_18px_rgba(0,0,0,0.42)] active:translate-y-0.5 active:shadow-[0_2px_0_#160b26] transition-transform ${
             ambushActive
               ? 'bg-[#ff5f96] border-[#fff8e7] text-[#1a112b] shadow-[0_0_22px_rgba(255,95,150,0.85)] animate-pulse'
-              : 'bg-[#ff7aa2]/92 border-[#1a112b] text-[#1a112b]'
+              : 'bg-[#ff7aa2]/88 border-[#1a112b] text-[#1a112b]'
           }`}
         >
           <Crosshair className="w-5 h-5 stroke-[2.6]" />
@@ -187,7 +187,7 @@ export function TouchControls({
             e.stopPropagation();
             onJump();
           }}
-          className="touch-none w-[68px] h-[68px] rounded-full bg-[#ffd166] border-2 border-[#1a112b] text-[#1a112b] flex flex-col items-center justify-center gap-0.5 shadow-[0_5px_0_#160b26,0_8px_18px_rgba(0,0,0,0.5)] active:translate-y-0.5 active:shadow-[0_2px_0_#160b26] transition-transform"
+          className="touch-none w-[72px] h-[72px] rounded-full bg-[#ffd166]/92 border-2 border-[#1a112b] text-[#1a112b] flex flex-col items-center justify-center gap-0.5 shadow-[0_5px_0_#160b26,0_8px_18px_rgba(0,0,0,0.42)] active:translate-y-0.5 active:shadow-[0_2px_0_#160b26] transition-transform"
         >
           <ArrowUp className="w-6 h-6 stroke-[2.8]" />
           <span className="font-pixel text-[8px] leading-none">JUMP</span>

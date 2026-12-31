@@ -1,5 +1,6 @@
 import { BookOpen, CheckCircle2, Circle, Heart, Home, Volume2, VolumeX } from 'lucide-react';
 import { HudSnapshot } from '../game/types';
+import { FullscreenButton } from './FullscreenButton';
 
 interface GameHudProps {
   hud: HudSnapshot;
@@ -77,6 +78,8 @@ export function GameHud({ hud, onOpenNotes, onToggleMute, onGoHome }: GameHudPro
               <span className="tabular-nums">{regularFound}/{hud.totalRegularNotes}</span>
             </button>
           )}
+
+          <FullscreenButton size="sm" />
 
           <button
             type="button"
